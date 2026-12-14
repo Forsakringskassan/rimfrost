@@ -1,0 +1,35 @@
+sequenceDiagram
+    title Informationsutbyte — Kund rapporterar inkomst
+    participant informationsutbyte_mimer
+    participant informationsutbyte_BE
+    participant informationsutbyte_BFF
+    participant informationsutbyte_FE
+    participant handlaggare
+    participant kund
+
+    note over handlaggare,kund: Kund ringer handläggare och rapporterar ny anställning inkl inkomst
+    kund ->> handlaggare: Rapporterar ny anställning inkl inkomst
+
+    note over informationsutbyte_FE,handlaggare: Handläggare skapar ny informationsutbyteshändelse för kunden (via personnummer)
+    informationsutbyte_FE ->> informationsutbyte_BFF: POST /individ/inkomster (individ, inkomst, uppgiftslamnandeTypId, kanaltypId, orsak)
+    informationsutbyte_BFF ->> informationsutbyte_BE: POST /individ/{individId}/inkomst (inkomst, informationsutbyteshandelse)
+    informationsutbyte_BE ->> informationsutbyte_mimer: POST /individ/{individId}/inkomst (inkomst, informationsutbyteshandelse)
+    note over informationsutbyte_mimer: Lagrar ny informationsutbyteshändelse
+    informationsutbyte_mimer -->> informationsutbyte_BE: (inkomst)
+    informationsutbyte_BE -->> informationsutbyte_BFF: (inkomst)
+    informationsutbyte_BFF -->> informationsutbyte_FE: (inkomst)
+    note over informationsutbyte_FE,handlaggare: Ny inkomst bekräftad och visas för handläggare
+
+    note over informationsutbyte_mimer: NOTE:<br/>Lösningen resulterar i två separata informationsutbyteshändelser<br/>en vid skapande av inkomst, en vid skapande av periodisering
+
+    note over handlaggare,kund: Kund anger periodisering för inkomst
+
+    note over informationsutbyte_FE,handlaggare: Handläggare anger periodisering för inkomsten
+    informationsutbyte_FE ->> informationsutbyte_BFF: POST /individ/inkomster/{inkomstId}/periodiseringar (individ, periodisering, uppgiftslamnandeTypId, kanaltypId, orsak)
+    informationsutbyte_BFF ->> informationsutbyte_BE: POST /individ/{individId}/inkomst/{inkomstId}/periodisering (periodisering, informationsutbyteshandelse)
+    informationsutbyte_BE ->> informationsutbyte_mimer: POST /individ/{individId}/inkomst/{inkomstId}/periodisering (periodisering, informationsutbyteshandelse)
+    note over informationsutbyte_mimer: Lagrar ny informationsutbyteshändelse
+    informationsutbyte_mimer -->> informationsutbyte_BE: (periodisering)
+    informationsutbyte_BE -->> informationsutbyte_BFF: (periodisering)
+    informationsutbyte_BFF -->> informationsutbyte_FE: (periodisering)
+    note over informationsutbyte_FE,handlaggare: Ny periodisering bekräftad och visas för handläggare
