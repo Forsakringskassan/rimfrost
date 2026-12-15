@@ -70,6 +70,13 @@ Komponenten kommunicerar med sin BFF via följande standardendpoints:
 
 Metoderna `readData`, `updateData` och `done` syftar på motsvarande metoder i regelns backend-service — se [regler/manuell/README.md](../../regler/manuell/README.md).
 
+## Typer från BFF:ens kontrakt
+
+Använd genererade typer från BFF:ens `<regel>-bff-openapi`-repo i stället för en handskriven
+`types.ts`. Paketet ligger som fil på bff-openapi-repots GitHub Release och installeras från
+releasens URL, utan token. Se README:n i t.ex.
+https://github.com/Forsakringskassan/rimfrost-regel-rtf-manuell-bff-openapi för stegen.
+
 ## Signalera slutförd uppgift
 
 När handläggaren slutför uppgiften dispatchar micro-frontenden ett `task-done`-event som portalen lyssnar på:

@@ -8,6 +8,14 @@ Template för BFF: https://github.com/Forsakringskassan/rimfrost-template-micro-
 
 Definierar det gemensamma REST-API:et som BFF:en anropar på regelns backend.
 
+### `<regel>-bff-openapi`
+
+Kontraktet mellan BFF:en och mikrofrontenden. BFF:en implementerar det genererade interfacet från
+`-jaxrs-spec`-artefakten i stället för egna sökvägar och modeller, och FE:n genererar sina typer från
+samma spec. Se README:n i t.ex.
+https://github.com/Forsakringskassan/rimfrost-regel-rtf-manuell-bff-openapi för hur kontraktet
+ändras och släpps.
+
 NOTE: Se
 - https://github.com/Forsakringskassan/rimfrost-regel-rtf-manuell-bff
 - https://github.com/Forsakringskassan/rimfrost-regel-bekraftabeslut-bff
