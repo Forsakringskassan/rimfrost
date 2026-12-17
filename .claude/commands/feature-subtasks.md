@@ -15,7 +15,7 @@ If either argument is missing, halt and show the usage above.
 ## Steps
 
 1. Parse `$ARGUMENTS`:
-   - First token = Jira story key (e.g. `FKPOC-1531`)
+   - First token = Jira story key (e.g. `FKPOC-1531`). If it is a bare number (e.g. `1531`), treat it as `FKPOC-1531`.
    - Remaining tokens joined = slogan (e.g. `ändra-underlag`)
    - If either is missing, halt with usage instructions.
 
@@ -44,4 +44,6 @@ If either argument is missing, halt and show the usage above.
 
    Replace `{slogan}` with the slogan argument in each summary.
 
-4. After all subtasks have been processed, report a summary table with each created subtask's key and summary, note any skipped ones, and include a link to the parent story.
+4. After all subtasks have been processed, add the Rimfrost Checklist checklist to the story description by following the same steps as `/feature-checklist`: check whether the description already contains `Rimfrost Checklist`, and if not, append the heading and ADF task list as defined in that skill. Report whether the checklist was added or already present.
+
+5. Report a summary table with each created subtask's key and summary, note any skipped ones, and include a link to the parent story.
