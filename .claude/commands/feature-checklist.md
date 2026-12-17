@@ -14,7 +14,7 @@ If missing, halt and show usage.
 
 2. Fetch the issue using `getJiraIssue` with `view: full`. Halt if it does not exist or is not a Story.
 
-3. Inspect the existing description. If it already contains the text `Rimfrost Checklist`, ask the user: "Checklist already present on {key} — replace it with the current version? [y/n]". If the user answers `n`, halt. If `y`, proceed to step 4 and replace the existing checklist section (from the `Rimfrost Checklist` heading to the end of the task list) with the updated one, preserving all content above it.
+3. Inspect the existing description. If it already contains the text `Rimfrost Checklist`, ask the user: "Checklist already present on {key} — replace it with the current version? [y/n]". If the user answers `n`, halt. If `y`, proceed to step 4 and replace the existing checklist section (from the `Rimfrost Checklist` heading to the end of the task list) with the updated one, preserving all content above it and all content below it.
 
 4. Update the issue using `editJiraIssue`, setting `fields.description` to an ADF document that preserves any existing description content and appends a heading followed by a task list.
 
