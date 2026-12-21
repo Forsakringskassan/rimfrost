@@ -11,7 +11,7 @@ sequenceDiagram
     kund ->> handlaggare: Rapporterar ny anställning inkl inkomst
 
     note over informationsutbyte_FE,handlaggare: Handläggare skapar ny informationsutbyteshändelse för kunden (via personnummer)
-    informationsutbyte_FE ->> informationsutbyte_BFF: POST /individ/inkomster (individ, inkomst, uppgiftslamnandeTypId, kanaltypId, orsak)
+    informationsutbyte_FE ->> informationsutbyte_BFF: POST /individ/{individId}/inkomster (inkomst, uppgiftslamnandeTypId, kanaltypId, orsak)
     informationsutbyte_BFF ->> informationsutbyte_BE: POST /individ/{individId}/inkomst (inkomst, informationsutbyteshandelse)
     informationsutbyte_BE ->> informationsutbyte_mimer: POST /individ/{individId}/inkomst (inkomst, informationsutbyteshandelse)
     note over informationsutbyte_mimer: Lagrar ny informationsutbyteshändelse
@@ -25,7 +25,7 @@ sequenceDiagram
     note over handlaggare,kund: Kund anger periodisering för inkomst
 
     note over informationsutbyte_FE,handlaggare: Handläggare anger periodisering för inkomsten
-    informationsutbyte_FE ->> informationsutbyte_BFF: POST /individ/inkomster/{inkomstId}/periodiseringar (individ, periodisering, uppgiftslamnandeTypId, kanaltypId, orsak)
+    informationsutbyte_FE ->> informationsutbyte_BFF: POST /individ/{individId}/inkomster/{inkomstId}/periodiseringar (periodisering, uppgiftslamnandeTypId, kanaltypId, orsak)
     informationsutbyte_BFF ->> informationsutbyte_BE: POST /individ/{individId}/inkomst/{inkomstId}/periodisering (periodisering, informationsutbyteshandelse)
     informationsutbyte_BE ->> informationsutbyte_mimer: POST /individ/{individId}/inkomst/{inkomstId}/periodisering (periodisering, informationsutbyteshandelse)
     note over informationsutbyte_mimer: Lagrar ny informationsutbyteshändelse
