@@ -10,6 +10,12 @@ sequenceDiagram
     note over handlaggare,kund: Kund ringer handläggare och rapporterar ny anställning inkl inkomst
     kund ->> handlaggare: Rapporterar ny anställning inkl inkomst
 
+    note over informationsutbyte_FE,handlaggare: Handläggare öppnar formulär för ny inkomst — FE hämtar referensdata för val
+    informationsutbyte_FE ->> informationsutbyte_BFF: GET /referensdata/kanaltyp
+    informationsutbyte_BFF -->> informationsutbyte_FE: [kanaltyp]
+    informationsutbyte_FE ->> informationsutbyte_BFF: GET /referensdata/uppgiftlamnandetyp
+    informationsutbyte_BFF -->> informationsutbyte_FE: [uppgiftlamnandetyp]
+
     note over informationsutbyte_FE,handlaggare: Handläggare skapar ny informationsutbyteshändelse för kunden (via personnummer)
     informationsutbyte_FE ->> informationsutbyte_BFF: POST /individ/{individId}/inkomster (inkomst, uppgiftslamnandeTypId, kanaltypId, orsak)
     informationsutbyte_BFF ->> informationsutbyte_BE: POST /individ/{individId}/inkomst (inkomst, informationsutbyteshandelse)
