@@ -118,7 +118,7 @@ If the commit or push fails, record the error and skip the repo.
 
 ### 8 — Open PR
 
-Invoke the `/pr-suggest` skill to create the PR. Do **not** run `gh pr create` directly. The skill will show the suggested title and description and ask for confirmation before creating it. If the user declines there, record "skipped by user" in the summary and continue to the next repo.
+Invoke the `/pr-suggest` skill with argument `--source dependency-upgrade-pr` to create the PR. Do **not** run `gh pr create` directly. The skill will show the suggested title and description and ask for confirmation before creating it. If the user declines there, record "skipped by user" in the summary and continue to the next repo.
 
 Record the PR URL in the summary once created.
 

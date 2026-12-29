@@ -4,6 +4,8 @@ Inspects the current branch's commits and diff, suggests a PR title and descript
 
 If $ARGUMENTS contains `--test`, run in test mode: show what commands would be executed and what actions would be taken, but do not execute anything or ask for approval.
 
+If $ARGUMENTS contains `--source dependency-upgrade-pr`, prefix the Slack message with `[dependency-upgrade-pr] `. Otherwise use no prefix.
+
 1. Run `git branch --show-current` to get the branch name.
 2. Run `git log main..HEAD --oneline 2>/dev/null || git log master..HEAD --oneline` to list commits on this branch.
 3. Run `git diff main...HEAD 2>/dev/null || git diff master...HEAD` to see all changes.
@@ -17,7 +19,7 @@ If $ARGUMENTS contains `--test`, run in test mode: show what commands would be e
 6. If NOT in test mode: ask the user to confirm with `Create this PR? (y/n)`, then create the PR with `gh pr create`.
    - If local-only dependencies were found, add `--draft` to the `gh pr create` command so the PR cannot be merged until it is explicitly marked ready.
    - After the PR is created, output a single line in this exact format: `PR created: <URL> <title>`
-   - Then ask: `Post to #rimfrost-pr? (y/n)`. If y, send a Slack notification to `#rimfrost-pr` (channel ID `C0BPF29EJL9`) using the `slack_send_message` MCP tool. Message format: `[dependency-upgrade-pr] <URL> — <title>` (plain text, no markup).
+   - Then ask: `Post to #rimfrost-pr? (y/n)`. If y, send a Slack notification to `#rimfrost-pr` (channel ID `C0BPF29EJL9`) using the `slack_send_message` MCP tool. Message format: `<URL> — <title>` or `[dependency-upgrade-pr] <URL> — <title>` if `--source dependency-upgrade-pr` was passed (plain text, no markup).
    If in test mode: display the `gh pr create` command that would be run with the title and body filled in, without executing it.
 
 Do not add Claude branding anywhere.
