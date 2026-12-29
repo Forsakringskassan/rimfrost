@@ -127,6 +127,8 @@ If the commit or push fails, record the error and skip the repo.
 
 Invoke the `/pr-suggest` skill with argument `--source dependency-upgrade-pr` to create the PR. Do **not** run `gh pr create` directly. The skill will show the suggested title and description and ask for confirmation before creating it. If the user declines there, record "skipped by user" in the summary and continue to the next repo.
 
+**Important:** regardless of whether the user confirms or declines the PR, always proceed to Step 9 (clean up) and then continue to the next repo. A "n" answer must never stop the outer loop — cleanup and the final summary must always run.
+
 Record the PR URL in the summary once created.
 
 ### 9 — Clean up
