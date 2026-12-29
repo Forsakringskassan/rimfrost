@@ -236,12 +236,50 @@ for aid, source_repo in artifact_repos:
 
 print(f"  {len(tag_cache)} unique artifact repos resolved", flush=True)
 
+# ── Step 3b: resolve latest published version per unique artifact ────────────
+print("Checking GitHub Package Registry...", flush=True)
+
+import os
+
+def latest_published_version(gid, aid):
+    actor = os.environ.get("GITHUB_ACTOR", "")
+    token = os.environ.get("GITHUB_TOKEN", "")
+    if not actor or not token:
+        return None
+    gid_path = gid.replace(".", "/")
+    url = f"https://maven.pkg.github.com/Forsakringskassan/repository/{gid_path}/{aid}/maven-metadata.xml"
+    r = subprocess.run(
+        ["curl", "-s", "-u", f"{actor}:{token}", url],
+        capture_output=True, text=True
+    )
+    if not r.stdout or "<metadata>" not in r.stdout:
+        return None
+    try:
+        tree = ET.fromstring(r.stdout)
+        versions = [v.text for v in tree.findall(".//version") if v.text]
+        valid = [(parse_semver(v), v) for v in versions if parse_semver(v)]
+        return sorted(valid)[-1][1] if valid else None
+    except Exception:
+        return None
+
+# collect unique (gid, aid) pairs
+unique_artifacts = set()
+for deps in repo_deps.values():
+    for gid, aid, ver in deps:
+        unique_artifacts.add((gid, aid))
+
+published_cache = {}  # (gid, aid) -> latest_published_version | None
+for gid, aid in unique_artifacts:
+    published_cache[(gid, aid)] = latest_published_version(gid, aid)
+
+print(f"  {sum(1 for v in published_cache.values() if v)} artifacts with published versions found", flush=True)
+
 # ── Step 4: compare and collect results ─────────────────────────────────────
-outdated = []    # (repo, aid, declared, latest, classification)
+outdated = []    # (repo, gid, aid, declared, latest_tag, latest_published, classification)
 warnings = []    # (repo, aid, message)
 skipped  = []    # (repo, aid, latest, reason)
 
-classify_cache = {}  # (source_repo, declared, latest) -> classification
+classify_cache = {}  # (source_repo, declared, latest_tag) -> classification
 
 for repo in sorted(repo_deps):
     ignored = repo_ignored.get(repo, set())
@@ -255,66 +293,51 @@ for repo in sorted(repo_deps):
         if tag_result == "NO_SEMVER_TAGS":
             warnings.append((repo, aid, "no semver tags found"))
             continue
-        latest = tag_result
+        latest_tag_ver = tag_result
+        latest_pub = published_cache.get((gid, aid))
 
-        # skip if latest version is in ignoreVersions for this dep
-        if (gid, aid, latest) in ignored:
-            skipped.append((repo, aid, latest, "ignoreVersions"))
+        # skip if latest tag is in ignoreVersions for this dep
+        if (gid, aid, latest_tag_ver) in ignored:
+            skipped.append((repo, aid, latest_tag_ver, "ignoreVersions"))
             continue
 
-        if parse_semver(declared) and parse_semver(latest) and semver_lt(declared, latest):
-            ckey = (source_repo, declared, latest)
+        if parse_semver(declared) and parse_semver(latest_tag_ver) and semver_lt(declared, latest_tag_ver):
+            ckey = (source_repo, declared, latest_tag_ver)
             if ckey not in classify_cache:
-                classify_cache[ckey] = classify_bump(source_repo, declared, latest)
-            outdated.append((repo, aid, declared, latest, classify_cache[ckey]))
+                classify_cache[ckey] = classify_bump(source_repo, declared, latest_tag_ver)
+            outdated.append((repo, gid, aid, declared, latest_tag_ver, latest_pub, classify_cache[ckey]))
 
-# ── Step 5: format and output ────────────────────────────────────────────────
+# ── Step 5: build report sections (written in step 6) ────────────────────────
 now = datetime.now().strftime("%Y-%m-%d %H:%M")
-lines = []
-lines.append("# Rimfrost Dependency Check Report")
-lines.append("")
-lines.append(f"Generated: {now}")
-lines.append("")
+header_lines = []
+header_lines.append("# Rimfrost Dependency Check Report")
+header_lines.append("")
+header_lines.append(f"Generated: {now}")
+header_lines.append("")
 
-if outdated:
-    lines.append("## Outdated dependencies")
-    lines.append("")
-    lines.append("| # | Repo | Dependency | Declared | Latest | Classification |")
-    lines.append("|---|------|------------|----------|--------|----------------|")
-    for i, (repo, dep, declared, latest, verdict) in enumerate(outdated, 1):
-        lines.append(f"| {i} | {repo} | {dep} | {declared} | {latest} | {verdict} |")
-    lines.append("")
-else:
-    lines.append("## ✅ All dependencies up to date")
-    lines.append("")
+if not outdated:
+    header_lines.append("## ✅ All dependencies up to date")
+    header_lines.append("")
 
 if warnings:
-    lines.append("## Warnings")
-    lines.append("")
+    header_lines.append("## Warnings")
+    header_lines.append("")
     for repo, dep, msg in warnings:
-        lines.append(f"- **{repo}** / {dep}: {msg}")
-    lines.append("")
+        header_lines.append(f"- **{repo}** / {dep}: {msg}")
+    header_lines.append("")
 
+footer_lines = []
 if skipped:
-    lines.append("## Skipped (ignoreVersions)")
-    lines.append("")
+    footer_lines.append("## Skipped (ignoreVersions)")
+    footer_lines.append("")
     for repo, dep, ver, reason in skipped:
-        lines.append(f"- **{repo}** / {dep} @ {ver}")
-    lines.append("")
+        footer_lines.append(f"- **{repo}** / {dep} @ {ver}")
+    footer_lines.append("")
 
-lines.append("---")
-lines.append("")
-lines.append(f"**{len(outdated)} repo(s) with outdated dependencies**, "
-             f"{len(warnings)} warning(s), {len(skipped)} skipped.")
-
-report = "\n".join(lines)
-
-print("\n" + report)
-
-with open("dependency-check-report.md", "w") as f:
-    f.write(report + "\n")
-
-print(f"\nReport written to ./dependency-check-report.md")
+footer_lines.append("---")
+footer_lines.append("")
+footer_lines.append(f"**{len(outdated)} repo(s) with outdated dependencies**, "
+                    f"{len(warnings)} warning(s), {len(skipped)} skipped.")
 
 # ── Step 6: dependency graph and fix waves ───────────────────────────────────
 from collections import defaultdict, deque
@@ -322,12 +345,12 @@ from collections import defaultdict, deque
 def dep_source_repo(dep_artifact):
     return jaxrs_lookup.get(dep_artifact, dep_artifact)
 
-consumer_set = set(repo for repo, _, _, _, _ in outdated)
+consumer_set = set(repo for repo, _, _, _, _, _, _ in outdated)
 
 edges = defaultdict(set)
 reverse_edges = defaultdict(set)
 
-for repo, dep, declared, latest, _ in outdated:
+for repo, gid, dep, declared, latest_tag_ver, latest_pub, _ in outdated:
     source = dep_source_repo(dep)
     if source in consumer_set and source != repo:
         edges[source].add(repo)
@@ -354,7 +377,7 @@ while queue:
                     queue.append(downstream)
 
 source_only = set()
-for repo, dep, declared, latest, _ in outdated:
+for repo, gid, dep, declared, latest_tag_ver, latest_pub, _ in outdated:
     s = dep_source_repo(dep)
     if s not in consumer_set:
         source_only.add(s)
@@ -364,7 +387,7 @@ def node_id(name):
 
 mermaid = ["```mermaid", "flowchart TD", ""]
 seen_edges = set()
-for repo, dep, declared, latest, _ in outdated:
+for repo, gid, dep, declared, latest_tag_ver, latest_pub, _ in outdated:
     source = dep_source_repo(dep)
     src = node_id(source)
     dst = node_id(repo)
@@ -378,22 +401,24 @@ for repo, dep, declared, latest, _ in outdated:
         mermaid.append(f'    {src}["{source}"] --> {dst}["{repo}"]')
 mermaid.append("```")
 
+row_index = {(r, dep): i for i, (r, gid, dep, *_) in enumerate(outdated, 1)}
+
 wave_lines = []
 for i, wave in enumerate(waves, 1):
     wave_lines.append(f"### Wave {i}")
     wave_lines.append("")
+    wave_lines.append("| # | Repo | Dependency | Declared | Latest tag | Latest published | Classification |")
+    wave_lines.append("|---|------|------------|----------|------------|------------------|----------------|")
     for repo in wave:
-        deps_here = [(dep, declared, latest, verdict) for r, dep, declared, latest, verdict in outdated if r == repo]
-        wave_lines.append(f"**{repo}**")
-        for dep, declared, latest, verdict in deps_here:
-            wave_lines.append(f"- `{dep}`: {declared} → {latest} — {verdict}")
+        for r, gid, dep, declared, latest_tag_ver, latest_pub, verdict in outdated:
+            if r != repo:
+                continue
+            row_num = row_index[(r, dep)]
+            pub_cell = latest_pub if latest_pub else "—"
+            wave_lines.append(f"| {row_num} | {repo} | {dep} | {declared} | {latest_tag_ver} | {pub_cell} | {verdict} |")
     wave_lines.append("")
 
-graph_section = "\n".join([
-    "",
-    "## Dependency graph",
-    "",
-    *mermaid,
+waves_section = "\n".join([
     "",
     "## Fix order (waves)",
     "",
@@ -402,10 +427,20 @@ graph_section = "\n".join([
     *wave_lines,
 ])
 
-with open("dependency-check-report.md", "a") as f:
-    f.write(graph_section + "\n")
+graph_section = "\n".join([
+    "",
+    "## Dependency graph",
+    "",
+    *mermaid,
+])
 
-print(graph_section)
+report = "\n".join(header_lines) + waves_section + "\n" + "\n".join(footer_lines) + graph_section + "\n"
+
+with open("dependency-check-report.md", "w") as f:
+    f.write(report)
+
+print(report)
+print(f"\nReport written to ./dependency-check-report.md")
 ```
 
 Save the script above to a temporary file and run it:
