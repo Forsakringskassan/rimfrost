@@ -422,9 +422,11 @@ wave_lines = []
 for i, wave in enumerate(waves, 1):
     wave_lines.append(f"### Wave {i}")
     wave_lines.append("")
-    for repo in wave:
+    for idx, repo in enumerate(wave):
         deps_here = [(dep, declared, latest_tag_ver, latest_pub, verdict)
                      for r, gid, dep, declared, latest_tag_ver, latest_pub, verdict in outdated if r == repo]
+        if idx > 0:
+            wave_lines.append("")
         wave_lines.append(f"**{repo}**")
         for dep, declared, latest_tag_ver, latest_pub, verdict in deps_here:
             pub_note = f" (published: {latest_pub})" if latest_pub and latest_pub != latest_tag_ver else ""
