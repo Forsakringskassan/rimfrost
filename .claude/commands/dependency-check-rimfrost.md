@@ -13,7 +13,7 @@ Run the following Python script exactly as written. It uses `gh api` for all
 GitHub calls — no local clones required.
 
 ```python
-import subprocess, base64, xml.etree.ElementTree as ET, sys
+import subprocess, base64, xml.etree.ElementTree as ET, sys, os
 from datetime import datetime
 
 ORG = "Forsakringskassan"
@@ -58,6 +58,56 @@ def latest_tag(tags_json):
 
 def semver_lt(a, b):
     return parse_semver(a) < parse_semver(b)
+
+BUILD_ONLY_FILENAMES = {
+    "CHANGELOG.md", "build.gradle", "gradle.properties", "settings.gradle",
+    "pom.xml", "package.json", "README.md", ".gitkeep", ".gitignore", "renovate.json",
+}
+
+def is_spec_file(filename):
+    if "/.github/" in filename or filename.startswith(".github/"):
+        return False
+    ext = os.path.splitext(filename)[1].lower()
+    if ext in {".yaml", ".yml", ".json"}:
+        return True
+    if ext == ".java" and any(h in filename for h in ("jaxrs-spec", "openapi", "asyncapi")):
+        return True
+    return False
+
+def classify_bump(source_repo, v_from, v_to):
+    import json as _json
+    raw = gh_nopaginate(f"repos/{ORG}/{source_repo}/compare/{v_from}...{v_to}")
+    if not raw:
+        return "⚠ compare failed"
+    try:
+        data = _json.loads(raw)
+    except Exception:
+        return "⚠ parse error"
+    if "message" in data:
+        return f"⚠ {data['message']}"
+    files = data.get("files", [])
+    if not files:
+        return "✅ straightforward"
+    spec = [f for f in files
+            if is_spec_file(f["filename"])
+            and os.path.basename(f["filename"]) not in BUILD_ONLY_FILENAMES]
+    other = [f for f in files
+             if not is_spec_file(f["filename"])
+             and os.path.basename(f["filename"]) not in BUILD_ONLY_FILENAMES]
+    if not spec and not other:
+        return "✅ straightforward (build/CI only)"
+    if not spec:
+        names = ", ".join(f["filename"].split("/")[-1] for f in other[:2])
+        return f"✅ straightforward (non-spec: {names})"
+    actual = [f for f in spec if f.get("status") != "renamed"]
+    deletions = sum(f["deletions"] for f in actual)
+    additions = sum(f["additions"] for f in actual)
+    names = ", ".join(f["filename"].split("/")[-1] for f in actual[:2])
+    if deletions == 0:
+        return "✅ straightforward (spec additions only)"
+    if additions > deletions * 3:
+        return f"✅ likely straightforward (+{additions}/-{deletions})"
+    return f"⚠ requires review (+{additions}/-{deletions} in {names})"
 
 # ── Step 1: build jaxrs-spec → openapi repo lookup ──────────────────────────
 print("Building jaxrs-spec lookup table...", flush=True)
@@ -187,9 +237,11 @@ for aid, source_repo in artifact_repos:
 print(f"  {len(tag_cache)} unique artifact repos resolved", flush=True)
 
 # ── Step 4: compare and collect results ─────────────────────────────────────
-outdated = []    # (repo, aid, declared, latest)
+outdated = []    # (repo, aid, declared, latest, classification)
 warnings = []    # (repo, aid, message)
 skipped  = []    # (repo, aid, latest, reason)
+
+classify_cache = {}  # (source_repo, declared, latest) -> classification
 
 for repo in sorted(repo_deps):
     ignored = repo_ignored.get(repo, set())
@@ -211,7 +263,10 @@ for repo in sorted(repo_deps):
             continue
 
         if parse_semver(declared) and parse_semver(latest) and semver_lt(declared, latest):
-            outdated.append((repo, aid, declared, latest))
+            ckey = (source_repo, declared, latest)
+            if ckey not in classify_cache:
+                classify_cache[ckey] = classify_bump(source_repo, declared, latest)
+            outdated.append((repo, aid, declared, latest, classify_cache[ckey]))
 
 # ── Step 5: format and output ────────────────────────────────────────────────
 now = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -224,10 +279,10 @@ lines.append("")
 if outdated:
     lines.append("## Outdated dependencies")
     lines.append("")
-    lines.append("| # | Repo | Dependency | Declared | Latest |")
-    lines.append("|---|------|------------|----------|--------|")
-    for i, (repo, dep, declared, latest) in enumerate(outdated, 1):
-        lines.append(f"| {i} | {repo} | {dep} | {declared} | {latest} |")
+    lines.append("| # | Repo | Dependency | Declared | Latest | Classification |")
+    lines.append("|---|------|------------|----------|--------|----------------|")
+    for i, (repo, dep, declared, latest, verdict) in enumerate(outdated, 1):
+        lines.append(f"| {i} | {repo} | {dep} | {declared} | {latest} | {verdict} |")
     lines.append("")
 else:
     lines.append("## ✅ All dependencies up to date")
@@ -267,12 +322,12 @@ from collections import defaultdict, deque
 def dep_source_repo(dep_artifact):
     return jaxrs_lookup.get(dep_artifact, dep_artifact)
 
-consumer_set = set(repo for repo, _, _, _ in outdated)
+consumer_set = set(repo for repo, _, _, _, _ in outdated)
 
 edges = defaultdict(set)
 reverse_edges = defaultdict(set)
 
-for repo, dep, declared, latest in outdated:
+for repo, dep, declared, latest, _ in outdated:
     source = dep_source_repo(dep)
     if source in consumer_set and source != repo:
         edges[source].add(repo)
@@ -299,7 +354,7 @@ while queue:
                     queue.append(downstream)
 
 source_only = set()
-for repo, dep, declared, latest in outdated:
+for repo, dep, declared, latest, _ in outdated:
     s = dep_source_repo(dep)
     if s not in consumer_set:
         source_only.add(s)
@@ -309,7 +364,7 @@ def node_id(name):
 
 mermaid = ["```mermaid", "flowchart TD", ""]
 seen_edges = set()
-for repo, dep, declared, latest in outdated:
+for repo, dep, declared, latest, _ in outdated:
     source = dep_source_repo(dep)
     src = node_id(source)
     dst = node_id(repo)
@@ -328,10 +383,10 @@ for i, wave in enumerate(waves, 1):
     wave_lines.append(f"### Wave {i}")
     wave_lines.append("")
     for repo in wave:
-        deps_here = [(dep, declared, latest) for r, dep, declared, latest in outdated if r == repo]
+        deps_here = [(dep, declared, latest, verdict) for r, dep, declared, latest, verdict in outdated if r == repo]
         wave_lines.append(f"**{repo}**")
-        for dep, declared, latest in deps_here:
-            wave_lines.append(f"- `{dep}`: {declared} → {latest}")
+        for dep, declared, latest, verdict in deps_here:
+            wave_lines.append(f"- `{dep}`: {declared} → {latest} — {verdict}")
     wave_lines.append("")
 
 graph_section = "\n".join([
