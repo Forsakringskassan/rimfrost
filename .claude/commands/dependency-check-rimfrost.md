@@ -307,54 +307,37 @@ for repo in sorted(repo_deps):
                 classify_cache[ckey] = classify_bump(source_repo, declared, latest_tag_ver)
             outdated.append((repo, gid, aid, declared, latest_tag_ver, latest_pub, classify_cache[ckey]))
 
-# ── Step 5: format and output ────────────────────────────────────────────────
+# ── Step 5: build report sections (written in step 6) ────────────────────────
 now = datetime.now().strftime("%Y-%m-%d %H:%M")
-lines = []
-lines.append("# Rimfrost Dependency Check Report")
-lines.append("")
-lines.append(f"Generated: {now}")
-lines.append("")
+header_lines = []
+header_lines.append("# Rimfrost Dependency Check Report")
+header_lines.append("")
+header_lines.append(f"Generated: {now}")
+header_lines.append("")
 
-if outdated:
-    lines.append("## Outdated dependencies")
-    lines.append("")
-    lines.append("| # | Repo | Dependency | Declared | Latest published | Latest tag | Classification |")
-    lines.append("|---|------|------------|----------|------------------|------------|----------------|")
-    for i, (repo, gid, dep, declared, latest_tag_ver, latest_pub, verdict) in enumerate(outdated, 1):
-        pub_col = latest_pub if latest_pub else "—"
-        lines.append(f"| {i} | {repo} | {dep} | {declared} | {pub_col} | {latest_tag_ver} | {verdict} |")
-    lines.append("")
-else:
-    lines.append("## ✅ All dependencies up to date")
-    lines.append("")
+if not outdated:
+    header_lines.append("## ✅ All dependencies up to date")
+    header_lines.append("")
 
 if warnings:
-    lines.append("## Warnings")
-    lines.append("")
+    header_lines.append("## Warnings")
+    header_lines.append("")
     for repo, dep, msg in warnings:
-        lines.append(f"- **{repo}** / {dep}: {msg}")
-    lines.append("")
+        header_lines.append(f"- **{repo}** / {dep}: {msg}")
+    header_lines.append("")
 
+footer_lines = []
 if skipped:
-    lines.append("## Skipped (ignoreVersions)")
-    lines.append("")
+    footer_lines.append("## Skipped (ignoreVersions)")
+    footer_lines.append("")
     for repo, dep, ver, reason in skipped:
-        lines.append(f"- **{repo}** / {dep} @ {ver}")
-    lines.append("")
+        footer_lines.append(f"- **{repo}** / {dep} @ {ver}")
+    footer_lines.append("")
 
-lines.append("---")
-lines.append("")
-lines.append(f"**{len(outdated)} repo(s) with outdated dependencies**, "
-             f"{len(warnings)} warning(s), {len(skipped)} skipped.")
-
-report = "\n".join(lines)
-
-print("\n" + report)
-
-with open("dependency-check-report.md", "w") as f:
-    f.write(report + "\n")
-
-print(f"\nReport written to ./dependency-check-report.md")
+footer_lines.append("---")
+footer_lines.append("")
+footer_lines.append(f"**{len(outdated)} repo(s) with outdated dependencies**, "
+                    f"{len(warnings)} warning(s), {len(skipped)} skipped.")
 
 # ── Step 6: dependency graph and fix waves ───────────────────────────────────
 from collections import defaultdict, deque
@@ -435,11 +418,7 @@ for i, wave in enumerate(waves, 1):
             wave_lines.append(f"| {row_num} | {repo} | {dep} | {declared} | {latest_tag_ver} | {pub_cell} | {verdict} |")
     wave_lines.append("")
 
-graph_section = "\n".join([
-    "",
-    "## Dependency graph",
-    "",
-    *mermaid,
+waves_section = "\n".join([
     "",
     "## Fix order (waves)",
     "",
@@ -448,10 +427,20 @@ graph_section = "\n".join([
     *wave_lines,
 ])
 
-with open("dependency-check-report.md", "a") as f:
-    f.write(graph_section + "\n")
+graph_section = "\n".join([
+    "",
+    "## Dependency graph",
+    "",
+    *mermaid,
+])
 
-print(graph_section)
+report = "\n".join(header_lines) + waves_section + "\n" + "\n".join(footer_lines) + graph_section + "\n"
+
+with open("dependency-check-report.md", "w") as f:
+    f.write(report)
+
+print(report)
+print(f"\nReport written to ./dependency-check-report.md")
 ```
 
 Save the script above to a temporary file and run it:
