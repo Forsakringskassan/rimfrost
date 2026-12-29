@@ -224,10 +224,10 @@ lines.append("")
 if outdated:
     lines.append("## Outdated dependencies")
     lines.append("")
-    lines.append("| Repo | Dependency | Declared | Latest |")
-    lines.append("|------|------------|----------|--------|")
-    for repo, dep, declared, latest in outdated:
-        lines.append(f"| {repo} | {dep} | {declared} | {latest} |")
+    lines.append("| # | Repo | Dependency | Declared | Latest |")
+    lines.append("|---|------|------------|----------|--------|")
+    for i, (repo, dep, declared, latest) in enumerate(outdated, 1):
+        lines.append(f"| {i} | {repo} | {dep} | {declared} | {latest} |")
     lines.append("")
 else:
     lines.append("## ✅ All dependencies up to date")
