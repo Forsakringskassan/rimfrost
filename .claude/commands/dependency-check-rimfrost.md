@@ -418,19 +418,21 @@ for repo, gid, dep, declared, latest_tag_ver, latest_pub, _ in outdated:
         mermaid.append(f'    {src}["{source}"] --> {dst}["{repo}"]')
 mermaid.append("```")
 
+row_index = {(r, dep): i for i, (r, gid, dep, *_) in enumerate(outdated, 1)}
+
 wave_lines = []
 for i, wave in enumerate(waves, 1):
     wave_lines.append(f"### Wave {i}")
     wave_lines.append("")
-    for idx, repo in enumerate(wave):
-        deps_here = [(dep, declared, latest_tag_ver, latest_pub, verdict)
-                     for r, gid, dep, declared, latest_tag_ver, latest_pub, verdict in outdated if r == repo]
-        if idx > 0:
-            wave_lines.append("")
-        wave_lines.append(f"**{repo}**")
-        for dep, declared, latest_tag_ver, latest_pub, verdict in deps_here:
-            pub_note = f" (published: {latest_pub})" if latest_pub and latest_pub != latest_tag_ver else ""
-            wave_lines.append(f"- `{dep}`: {declared} → {latest_tag_ver}{pub_note} — {verdict}")
+    wave_lines.append("| # | Repo | Dependency | Declared | Latest tag | Latest published | Classification |")
+    wave_lines.append("|---|------|------------|----------|------------|------------------|----------------|")
+    for repo in wave:
+        for r, gid, dep, declared, latest_tag_ver, latest_pub, verdict in outdated:
+            if r != repo:
+                continue
+            row_num = row_index[(r, dep)]
+            pub_cell = latest_pub if latest_pub else "—"
+            wave_lines.append(f"| {row_num} | {repo} | {dep} | {declared} | {latest_tag_ver} | {pub_cell} | {verdict} |")
     wave_lines.append("")
 
 graph_section = "\n".join([

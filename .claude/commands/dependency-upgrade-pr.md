@@ -105,7 +105,7 @@ grep -r "FAILED\|Exception\|BUILD FAILURE" /tmp/<repo>/target/surefire-reports/ 
 
 Then suggest updating the classification in `dependency-check-report.md` in **both** places where it appears:
 1. The **Outdated dependencies table** — the `Classification` cell for each affected row.
-2. The **Fix order section** — the inline classification on each matching `- \`<artifactId>\`: ...` line.
+2. The **Fix order section** — the `Classification` cell in the matching table row (matched by `#` row number).
 
 Propose changing both from `✅ ...` to `⚠ requires review (tests failed: <one-line error summary>)`. Show all proposed changes and ask the user to confirm before editing the file.
 
