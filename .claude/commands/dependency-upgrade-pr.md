@@ -39,15 +39,17 @@ Before cloning, verify that every target version is available in the GitHub Pack
    gh api "repos/Forsakringskassan/<source-repo>/contents/gradle.properties" --jq '.content' | base64 -d | grep '^group='
    ```
    The source repo name can be inferred from the artifactId: strip the `-jaxrs-spec` or `-asyncapi` suffix and look for a matching `rimfrost-*-openapi` or `rimfrost-*-asyncapi` repo. For non-spec artifacts (framework libs), the source repo name matches the artifactId directly.
-2. Construct the Maven metadata URL using the groupId (dots → slashes):
+2. Construct the GitHub Packages package name by concatenating groupId and artifactId with a dot:
    ```
-   https://maven.pkg.github.com/Forsakringskassan/repository/<groupId-path>/<artifactId>/maven-metadata.xml
+   <packageName> = <groupId>.<artifactId>
    ```
-3. Fetch the metadata and check that the target version appears in `<versions>`:
+   Example: groupId `se.fk.rimfrost.framework.regel.oul` + artifactId `rimfrost-framework-regel-oul` → `se.fk.rimfrost.framework.regel.oul.rimfrost-framework-regel-oul`
+3. List published versions via the GitHub Packages API and check that the target version is present.
+   **Important: use only `gh api` — never `curl` — to avoid shell-expansion permission prompts.**
    ```bash
-   curl -s -u "$GITHUB_ACTOR:$GITHUB_TOKEN" "<metadata-url>"
+   gh api "/orgs/Forsakringskassan/packages/maven/<packageName>/versions" --jq '.[].name'
    ```
-4. If the target version is **not** listed, record "artifact `<artifactId>:<version>` not yet published" and skip the repo.
+4. If the target version is **not** listed (or the API returns a 404), record "artifact `<artifactId>:<version>` not yet published" and skip the repo.
 
 ### 2 — Clone the repo
 
@@ -95,6 +97,11 @@ mvn clean test
 ```
 
 If tests fail, record "tests failed" and skip the repo (do **not** open a PR).
+
+To extract a one-line error summary, use `grep` directly on the surefire reports — do **not** use `xargs sh -c` or any other shell-within-shell construct:
+```bash
+grep -r "FAILED\|Exception\|BUILD FAILURE" /tmp/<repo>/target/surefire-reports/ 2>/dev/null | head -5
+```
 
 Then suggest updating the classification in `dependency-check-report.md`: propose changing the row's Classification cell from `✅ ...` to `⚠ requires review (tests failed: <one-line error summary>)`. Show the proposed change and ask the user to confirm before editing the file.
 
